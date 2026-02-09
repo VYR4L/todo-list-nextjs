@@ -1,66 +1,173 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+'use client';
+
+/**
+ * Home Page
+ * Main application view with MVVM architecture
+ */
+
+import { useState } from 'react';
+import {
+  Box,
+  Tabs,
+  Tab,
+  Paper,
+  Button,
+  Stack,
+  Alert,
+  Snackbar,
+} from '@mui/material';
+import DashboardIcon from '@mui/icons-material/Dashboard';
+import ListIcon from '@mui/icons-material/List';
+import DeleteSweepIcon from '@mui/icons-material/DeleteSweep';
+import { MainLayout } from '@/components/templates';
+import {
+  Dashboard,
+  TaskList,
+  TaskFilters,
+} from '@/components/organisms';
+import { AddTaskForm } from '@/components/molecules';
+import { useTodoViewModel } from '@/hooks';
+
+type TabValue = 'tasks' | 'dashboard';
 
 export default function Home() {
+  const viewModel = useTodoViewModel();
+  const [activeTab, setActiveTab] = useState<TabValue>('tasks');
+  const [snackbar, setSnackbar] = useState<{
+    open: boolean;
+    message: string;
+    severity: 'success' | 'error' | 'info';
+  }>({
+    open: false,
+    message: '',
+    severity: 'success',
+  });
+
+  const handleTabChange = (_: React.SyntheticEvent, newValue: TabValue) => {
+    setActiveTab(newValue);
+  };
+
+  const handleCreateTask = (dto: any) => {
+    viewModel.createTask(dto);
+    setSnackbar({
+      open: true,
+      message: 'Task created successfully!',
+      severity: 'success',
+    });
+  };
+
+  const handleDeleteTask = (id: string) => {
+    viewModel.deleteTask(id);
+    setSnackbar({
+      open: true,
+      message: 'Task deleted',
+      severity: 'info',
+    });
+  };
+
+  const handleToggleTask = (id: string) => {
+    viewModel.toggleTaskCompletion(id);
+  };
+
+  const handleClearCompleted = () => {
+    viewModel.clearCompleted();
+    setSnackbar({
+      open: true,
+      message: 'Completed tasks cleared',
+      severity: 'success',
+    });
+  };
+
+  const handleCloseSnackbar = () => {
+    setSnackbar({ ...snackbar, open: false });
+  };
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <MainLayout>
+      <Box>
+        {/* Tab Navigation */}
+        <Paper sx={{ mb: 3 }}>
+          <Tabs
+            value={activeTab}
+            onChange={handleTabChange}
+            variant="fullWidth"
+            aria-label="Application tabs"
           >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+            <Tab
+              value="tasks"
+              label="Tasks"
+              icon={<ListIcon />}
+              iconPosition="start"
+              aria-label="Tasks view"
             />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            <Tab
+              value="dashboard"
+              label="Dashboard"
+              icon={<DashboardIcon />}
+              iconPosition="start"
+              aria-label="Dashboard view"
+            />
+          </Tabs>
+        </Paper>
+
+        {/* Tasks Tab */}
+        {activeTab === 'tasks' && (
+          <Box>
+            <AddTaskForm onAdd={handleCreateTask} />
+
+            <TaskFilters
+              filter={viewModel.filter}
+              onFilterChange={viewModel.setFilter}
+              onClearFilters={viewModel.clearFilters}
+              taskCount={viewModel.filteredTasks.length}
+            />
+
+            {viewModel.stats.completed > 0 && (
+              <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  size="small"
+                  startIcon={<DeleteSweepIcon />}
+                  onClick={handleClearCompleted}
+                  aria-label="Clear all completed tasks"
+                >
+                  Clear Completed
+                </Button>
+              </Stack>
+            )}
+
+            <TaskList
+              tasks={viewModel.filteredTasks}
+              onToggle={handleToggleTask}
+              onDelete={handleDeleteTask}
+            />
+          </Box>
+        )}
+
+        {/* Dashboard Tab */}
+        {activeTab === 'dashboard' && (
+          <Box>
+            <Dashboard stats={viewModel.stats} />
+          </Box>
+        )}
+      </Box>
+
+      {/* Snackbar for notifications */}
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={3000}
+        onClose={handleCloseSnackbar}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert
+          onClose={handleCloseSnackbar}
+          severity={snackbar.severity}
+          sx={{ width: '100%' }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
+    </MainLayout>
   );
 }
